@@ -1,0 +1,84 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  clerkId   String?    @unique
+  email     String     @unique
+  name      String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  password  String
+  forms     Form[]
+  responses Response[]
+}
+
+model Form {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  isPublic    Boolean     @default(false)
+  shareUrl    String      @unique
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fields      FormField[]
+  responses   Response[]
+
+  @@index([userId], map: "Form_userId_fkey")
+}
+
+model FormField {
+  id        String    @id @default(cuid())
+  label     String
+  type      String
+  required  Boolean   @default(false)
+  options   String?
+  order     Int
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  formId    String
+  answers   Answer[]
+  form      Form      @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId], map: "FormField_formId_fkey")
+}
+
+model Response {
+  id          String   @id @default(cuid())
+  submittedAt DateTime @default(now())
+  formId      String
+  userId      String?
+  answers     Answer[]
+  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id])
+
+  @@index([formId], map: "Response_formId_fkey")
+  @@index([userId], map: "Response_userId_fkey")
+}
+
+model Answer {
+  id         String    @id @default(cuid())
+  value      String
+  createdAt  DateTime  @default(now())
+  fieldId    String
+  responseId String
+  field      FormField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  response   Response  @relation(fields: [responseId], references: [id], onDelete: Cascade)
+
+  @@index([fieldId], map: "Answer_fieldId_fkey")
+  @@index([responseId], map: "Answer_responseId_fkey")
+}
