@@ -21,20 +21,24 @@ export const authOptions: AuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials.password) return null;
 
-        // Vérifier l'utilisateur dans la base
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
         });
-
+        console.log("user from DB:", user);
         if (!user) return null;
 
-        // Comparer le mot de passe hashé
         const isValidPassword = await bcrypt.compare(credentials.password, user.password);
         if (!isValidPassword) return null;
 
-        return user;
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+        };
+        
       },
     }),
+
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
@@ -44,8 +48,9 @@ export const authOptions: AuthOptions = {
       clientSecret: process.env.GITHUB_CLIENT_SECRET!,
     }),
   ],
+
   session: {
-    strategy: "database" as const,
+    strategy: "jwt",
   },
 
   pages: {
@@ -53,20 +58,26 @@ export const authOptions: AuthOptions = {
   },
 
   callbacks: {
-    async signIn() {
+    
+    async signIn({ user, account, profile, email, credentials }) {
+      // Toujours autoriser la connexion
       return true;
     },
-    async redirect() {
-      return "/dashboard";
-    },
+
+   
+    async redirect({ url, baseUrl }) {
+    if (url.startsWith("/")) return `${baseUrl}${url}`
+    if (new URL(url).origin === baseUrl) return url
+    return baseUrl
+  },
+
     async session({ session, token }) {
       if (session.user && token.sub) {
-        (session.user as any).id = token.sub;
+        session.user.id = token.sub;
       }
       return session;
     },
   },
+
   secret: process.env.NEXTAUTH_SECRET,
 };
-
-

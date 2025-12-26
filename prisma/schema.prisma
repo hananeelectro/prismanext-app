@@ -14,71 +14,49 @@ datasource db {
 }
 
 model User {
-  id        String     @id @default(cuid())
-  clerkId   String?    @unique
-  email     String     @unique
-  name      String?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  password  String
-  forms     Form[]
-  responses Response[]
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+
+  accounts      Account[]
+  sessions      Session[]
 }
 
-model Form {
-  id          String      @id @default(cuid())
-  title       String
-  description String?
-  isPublic    Boolean     @default(false)
-  shareUrl    String      @unique
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  userId      String
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fields      FormField[]
-  responses   Response[]
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String? 
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
 
-  @@index([userId], map: "Form_userId_fkey")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
 }
 
-model FormField {
-  id        String    @id @default(cuid())
-  label     String
-  type      String
-  required  Boolean   @default(false)
-  options   String?
-  order     Int
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  formId    String
-  answers   Answer[]
-  form      Form      @relation(fields: [formId], references: [id], onDelete: Cascade)
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
 
-  @@index([formId], map: "FormField_formId_fkey")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-model Response {
-  id          String   @id @default(cuid())
-  submittedAt DateTime @default(now())
-  formId      String
-  userId      String?
-  answers     Answer[]
-  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
-  user        User?    @relation(fields: [userId], references: [id])
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
 
-  @@index([formId], map: "Response_formId_fkey")
-  @@index([userId], map: "Response_userId_fkey")
-}
-
-model Answer {
-  id         String    @id @default(cuid())
-  value      String
-  createdAt  DateTime  @default(now())
-  fieldId    String
-  responseId String
-  field      FormField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
-  response   Response  @relation(fields: [responseId], references: [id], onDelete: Cascade)
-
-  @@index([fieldId], map: "Answer_fieldId_fkey")
-  @@index([responseId], map: "Answer_responseId_fkey")
+  @@unique([identifier, token])
 }
